@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 
-### /// alpine-chroot.sh // ConzZah // 2026-07-24 18:30 ///
+### /// alpine-chroot.sh // ConzZah // 2026-12-15 07:23 ///
 
 ## exit if we're running on termux
 [ -n "$TERMUX__PREFIX" ] && printf '%s\n' "--> SORRY, THIS CAN'T RUN ON TERMUX." && exit 1
@@ -101,10 +101,16 @@ mountpoint -q "${cr}/sys" && $doso umount "${cr}/sys" && printf '%s\n' "--> UNMO
 
 
 reset_minirootfs () {
+printf '%s' "--> DO YOU REALLY WANT TO RESET? [y/N] "
+read -r yn
+case $yn in
+'y'|'Y') : ;;
+*) exit 0 
+esac
+
 unmount_stuff
 [ ! -d "${cr}/root" ] && printf '\n%s\n\n' "--> MINIROOTFS NOT FOUND, NOTHING TO PURGE." && exit 1
 [ -d "${cr}/root" ] && printf '\n%s\n\n' "--> PURGING MINIROOTFS.." && $doso rm -rf "${cr}" && exit 0 || exit 1
-
 }
 
 
@@ -116,8 +122,20 @@ $doso 7z a -y "$HOME/alpine-chroot-backups/alpine-chroot-$(date +"%Y-%m-%d-%H%M"
 }
 
 case $1 in
-*'reset') reset_minirootfs; exit ;;
-*'backup') backup_minirootfs; exit ;;
+'-h'|'--help')
+## shows help page
+printf '%s\n\n' "
+  alpine-chroot.sh // ConzZah // 2026
+
+ -r / --reset        RESET ALPINE ROOTFS
+ -b / --backup       BACK UP ALPINE ROOTFS
+ -h / --help         SHOW THIS HELP PAGE"; exit ;;
+
+## resets alpine rootfs
+'-r'|'--reset') reset_minirootfs; exit ;;
+
+## backs up alpine rootfs
+'-b'|'--backup') backup_minirootfs; exit ;;
 esac
 
 trap unmount_stuff INT EXIT
