@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 
-### /// alpine-chroot.sh // ConzZah // 2026-12-17 01:07 ///
+### /// alpine-chroot.sh // ConzZah // 2026-12-19 09:06 ///
 
 ## exit if we're running on termux
 [ -n "$TERMUX__PREFIX" ] && printf '%s\n' "--> SORRY, THIS CAN'T RUN ON TERMUX." && exit 1
@@ -57,10 +57,14 @@ init () {
 ## count $existing_chroots
 ## if there are none, create one.
 count_chroots "${cr}"
-[ "$existing_chroot_count" = "0" ] && { create_chroot && exit ;}
+[ "$existing_chroot_count" = "0" ] && { create_chroot; exit ;}
+
+## if $chroot_on_launch is nonzero, go ahead and try to boot into the chroot that was requested.
+[ -n "$chroot_on_launch" ] && { launch_chroot "$chroot_on_launch"; exit ;}
+
 ## if there is one or more, launch fzf and ask the user
 [ "$existing_chroot_count" -ge "1" ] && {
-chroot_name=""
+
 chroot_name="$(printf '%s\n' "$existing_chroots"| sed "s#$cr/##"| fzf --header='--> CHOOSE CHROOT ^')"
 [ -z "$chroot_name" ] && exit 1
 cd "${cr}/${chroot_name}" && \
@@ -74,10 +78,11 @@ launch_chroot && exit 0
 
 
 create_chroot () {
+[ -z "$1" ] && {
 printf '%s' "--> GIVE YOUR CHROOT A NAME: "
-chroot_name=""
 read -r chroot_name
 [ -z "${chroot_name}" ] && exit 1
+}
 
 ## check the length of the name
 chroot_name_length="$(printf '%s' "$chroot_name"| wc -c)"
@@ -147,7 +152,6 @@ $doso chroot "${cr}/${chroot_name}" '/bin/bash' -i || exit 1
 
 delete_minirootfs () {
 count_chroots "${cr}"
-chroot_name=""
 
 ## if $1 is nonzero, assign it to $chroot name
 process_input "$1"
@@ -181,7 +185,6 @@ trap unmount_stuff INT EXIT
 backup_minirootfs () {
 cd "${cr}" || exit 1
 count_chroots "${cr}"
-chroot_name=""
 
 ## if $1 is nonzero, assign it to $chroot name
 process_input "$1"
@@ -218,7 +221,6 @@ $doso tar -czvf "${cb}/${chroot_name}~$(date +"%Y-%m-%d-%H%M").tar.gz" "${chroot
 
 restore_minirootfs () {
 count_chroots "${cb}"
-chroot_name=""
 
 ## if $1 is nonzero, assign it to $chroot name
 process_input "$1"
@@ -281,19 +283,20 @@ chroot_name="$(printf '%s' "$chroot_name"| rev| cut -d '/' -f 1| rev)"
 return 0
 }
 
-
+chroot_on_launch=""
+while [ "$#" -gt "0" ]; do 
 case $1 in
 ## creates alpine rootfs
-'-c'|'-C'|'--create') shift; create_chroot "$1"; exit ;;
+'-c'|'-C'|'--create') shift; [ -n "$1" ] && chroot_name="$1"; create_chroot "$1"; exit ;;
 
 ## deletes alpine rootfs
-'-d'|'-D'|'--delete') shift; delete_minirootfs "$1"; exit ;;
+'-d'|'-D'|'--delete') shift; [ -n "$1" ] && chroot_name="$1"; delete_minirootfs "$1"; exit ;;
 
 ## backs up alpine rootfs
-'-b'|'-B'|'--backup') shift; backup_minirootfs "$1"; exit ;;
+'-b'|'-B'|'--backup') shift; [ -n "$1" ] && chroot_name="$1"; backup_minirootfs "$1"; exit ;;
 
 ## restores alpine rootfs
-'-r'|'-R'|'--restore') shift; restore_minirootfs "$1"; launch_chroot; exit ;;
+'-r'|'-R'|'--restore') shift; [ -n "$1" ] && chroot_name="$1"; restore_minirootfs "$1"; launch_chroot; exit ;;
 
 ## shows help page
 '-h'|'-H'|'--help')
@@ -303,8 +306,19 @@ printf '%s\n\n' "
  -d / --delete       DELETE CHROOT
  -b / --backup       BACKUP CHROOT
  -r / --restore      RESTORE CHROOT
- -h / --help         SHOW THIS HELP PAGE"; exit
-esac
+ -h / --help         SHOW THIS HELP PAGE"
+exit ;; 
 
+## if any argument is unknown, check if there is a chroot that matches.
+## NOTE: this can only be done once, every other attempt will be ignored.
+*) [ -d  "${cr}/${1}" ]  || [ -d "${1}" ]  && {
+[ -z "${chroot_on_launch}" ] && chroot_on_launch="${1}"
+chroot_on_launch="$(printf '%s' "${chroot_on_launch}"| sed "s#${cr}/##g")"
+chroot_name="${chroot_on_launch}"
+}
+
+shift ;;
+esac
+done
 ### LAUNCH ###
-init
+init "$chroot_on_launch"
