@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 
-### /// alpine-chroot.sh // ConzZah // 2026-12-23 01:33 ///
+### /// alpine-chroot.sh // ConzZah // 2026-12-23 08:42 ///
 
 ## exit if we're running on termux
 [ -n "$TERMUX__PREFIX" ] && printf '%s\n' "--> SORRY, THIS CAN'T RUN ON TERMUX." && exit 1
@@ -131,12 +131,14 @@ mount_stuff () {
 printf '\n%s\n' "--> ENTERING CHROOT: ${cr}/$chroot_name"
 $doso mount -o bind "/proc" "${cr}/${chroot_name}/proc" && printf '%s\n' "--> MOUNTED: ${cr}/${chroot_name}/proc" && \
 $doso mount -o bind "/dev" "${cr}/${chroot_name}/dev" && printf '%s\n' "--> MOUNTED: ${cr}/${chroot_name}/dev" && \
+$doso mount -o bind "/dev/pts" "${cr}/${chroot_name}/dev/pts" && printf '%s\n\n' "--> MOUNTED: ${cr}/${chroot_name}/dev/pts" && \
 $doso mount -o bind "/sys" "${cr}/${chroot_name}/sys" && printf '%s\n\n' "--> MOUNTED: ${cr}/${chroot_name}/sys" || exit 1
 }
 
 
 unmount_stuff () {
 mountpoint -q "${cr}/${chroot_name}/proc" && $doso umount "${cr}/${chroot_name}/proc" && printf '%s\n' "--> UNMOUNTED: ${cr}/${chroot_name}/proc"
+mountpoint -q "${cr}/${chroot_name}/dev/pts" && $doso umount "${cr}/${chroot_name}/dev/pts" && printf '%s\n' "--> UNMOUNTED: ${cr}/${chroot_name}/dev/pts"
 mountpoint -q "${cr}/${chroot_name}/dev" && $doso umount "${cr}/${chroot_name}/dev" && printf '%s\n' "--> UNMOUNTED: ${cr}/${chroot_name}/dev"
 mountpoint -q "${cr}/${chroot_name}/sys" && $doso umount "${cr}/${chroot_name}/sys" && printf '%s\n' "--> UNMOUNTED: ${cr}/${chroot_name}/sys"
 }
@@ -206,7 +208,7 @@ printf '%s\n' "--> ERROR: '${cr}/${chroot_name}' DOES NOT EXIST." && exit 1
 [ -f "${cb}/${chroot_name}~$(date +"%Y-%m-%d-%H%M").tar.gz" ] && {
 printf '\n%s\n\n%s' "--> WARNING: ${cb}/${chroot_name}~$(date +"%Y-%m-%d-%H%M").tar.gz EXISTS ALREADY" "--> DO YOU WANT TO OVERWRITE IT? [y/N]"
 read -r yn
-case $yn in 
+case $yn in
 'y'|'Y') :;;
 *) printf '\n%s\n\n' "--> OVERWRITE CANCELED" && exit 0
 esac
@@ -214,7 +216,7 @@ esac
 
 [ -d "${cr}/${chroot_name}/root" ] && \
 printf '\n%s\n' "--> BACKING UP: '${cr}/${chroot_name}'.."
-$doso tar -czvf "${cb}/${chroot_name}~$(date +"%Y-%m-%d-%H%M").tar.gz" "${chroot_name}" 
+$doso tar -czvf "${cb}/${chroot_name}~$(date +"%Y-%m-%d-%H%M").tar.gz" "${chroot_name}"
 
 }
 
@@ -246,7 +248,7 @@ chroot_basename="$(printf '%s' "$chroot_name"| cut -d '~' -f 1)"
 [ -d "${cr}/${chroot_basename}" ] && {
 printf '\n%s\n\n%s' "--> WARNING: ${cr}/${chroot_basename} EXISTS ALREADY" "--> DO YOU WANT TO OVERWRITE IT? [y/N]"
 read -r yn
-case $yn in 
+case $yn in
 'y'|'Y') :;;
 *) printf '\n%s\n\n' "--> OVERWRITE CANCELED" && exit 0
 esac
@@ -284,7 +286,7 @@ return 0
 }
 
 chroot_on_launch=""
-while [ "$#" -gt "0" ]; do 
+while [ "$#" -gt "0" ]; do
 case $1 in
 
 ## creates alpine rootfs
@@ -316,7 +318,7 @@ printf '%s\n\n' "
  -b / --backup       BACKUP CHROOT
  -r / --restore      RESTORE CHROOT
  -h / --help         SHOW THIS HELP PAGE"
-exit ;; 
+exit ;;
 
 ## if any argument is unknown, check if there is a chroot that matches.
 ## NOTE: this can only be done once, every other attempt will be ignored.
